@@ -1,6 +1,7 @@
-MIT License
+# MIT License
 
-Copyright (c) 2026 Unique Divine
+Copyright (c) 2026 Unique Divine [uniquedivine.com](https://uniquedivine.com)
+
 Copyright (c) 2026 Gran Software Solutions
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

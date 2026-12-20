@@ -88,7 +88,7 @@ omarchy plugin remove io.github.unique-divine.alt-tab-plus
 ## Credits
 
 Derived from [Jumpy](https://github.com/gran-software-solutions/jumpy-omarchy-plugin)
-by Gran Software Solutions under the [MIT license](LICENSE).
+by Gran Software Solutions under the [MIT license](LICENSE.md).
 [Window Overview](https://github.com/sschuez/omarchy-window-overview) inspired
 the live thumbnail grid and [Fathom](https://github.com/mtolhuys/fathom)
 inspired the sizing and styling of the previews.
