@@ -3,7 +3,7 @@
 Alt+Tab window switcher for Omarchy with live previews across workspaces.
 Type to filter by app or title, press a number, then release Alt to switch.
 
-![Alt Tab Plus UD filters six windows to three Chrome windows and selects the dashboard with 2](preview.gif)
+![Starting in Herdr, type chr to filter six windows to three Chrome results and press 2 to select Omarchy Plugins](preview.gif)
 
 [View the six-window screenshot](preview.png)
 
