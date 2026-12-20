@@ -1,0 +1,16 @@
+{
+  "unknown": "Unknown",
+  "workspace": "WORKSPACE",
+  "empty": "Nothing matches “%1”",
+  "filtered": "%1 of %2",
+  "windows": {
+    "one": "%1 window",
+    "other": "%1 windows"
+  },
+  "select": "select · release Alt to switch",
+  "next": "next",
+  "move": "down/up",
+  "close": "close",
+  "clear": "clear",
+  "cancel": "cancel"
+}

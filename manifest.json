@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.unique-divine.alt-tab-plus",
+  "name": "Alt Tab Plus UD",
+  "version": "1.0.0",
+  "author": "Unique Divine",
+  "license": "MIT",
+  "description": "Alt+Tab window switcher with live previews across workspaces. Type to filter by app or title, press a number, then release Alt to switch.",
+  "kinds": [
+    "panel"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "panel": "AltTabPlus.qml"
+  }
+}
