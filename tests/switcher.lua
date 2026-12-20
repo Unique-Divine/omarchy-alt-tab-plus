@@ -31,12 +31,12 @@ end
 
 normal["ALT + TAB"]()
 assert(submap == "alt-tab-plus")
-assert(command:find([[<img src=\"file:///example\"> O'\''Brien]], 1, true))
+assert(not command:find("Brien") and not command:find("title"))
 local panel = assert(io.open("AltTabPlus.qml"))
 local source = panel:read("*a")
 panel:close()
 assert(source:match("component RowText: Text%s*{[^}]*textFormat: Text.PlainText"))
-assert(source:match("RowText%s*{[^}]*text: row.modelData.title"))
+assert(source:match("RowText%s*{[^}]*text: root.bounded"))
 check("DOWN", 5)
 check("RIGHT", 6)
 __alt_tab_plus_direction(-1)
@@ -58,3 +58,26 @@ assert(command:find('"windows":[]', 1, true))
 check("CTRL + u", 2)
 keys.ESCAPE()
 assert(submap == "reset" and command:match("hide$"))
+
+-- Large titles stay local. Page boundaries preserve global selection and clicks.
+windows[2].title = "private" .. string.rep("界", 50000) .. "suffix"
+for i = 13, 505 do
+  windows[i] = { class = "editor", address = "0x" .. i, mapped = true,
+    workspace = { name = "1" }, focus_history_id = i }
+end
+normal["ALT + TAB"]()
+assert(#command < 16384 and not command:find("private"))
+assert(command:find('"matches":505') and not command:find('"0x253"'))
+check("p", 1)
+assert(command:find('"matches":1'))
+check("CTRL + u", 2)
+__alt_tab_plus_point(251)
+check("TAB", 1)
+assert(command:find('"offset":252') and command:find('"0x253"'))
+check("SHIFT + TAB", 252)
+assert(command:find('"offset":0'))
+check("0", 10)
+keys["ALT + CTRL + w"]()
+assert(command:find('"matches":504') and not command:find('"0x10"'))
+__alt_tab_plus_pick(251)
+assert(command:find("address:0x253", 1, true) and submap == "reset")

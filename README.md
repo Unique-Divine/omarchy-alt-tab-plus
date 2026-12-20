@@ -71,7 +71,10 @@ The command `omarchy-shell io.github.unique-divine.alt-tab-plus state`
 should return `closed` while idle.
 
 To update, run `omarchy plugin update io.github.unique-divine.alt-tab-plus`
-and reload Hyprland so it reads the new Lua code.
+then run `omarchy restart shell` and `hyprctl reload` so the panel and Lua
+controller use the same message format. The controller sends up to 252 window
+addresses per page and your search query. The panel reads titles locally.
+Search uses the first 1024 bytes of each title and 256 bytes of each app class.
 
 ## Remove or Restore the Previous Switcher
 

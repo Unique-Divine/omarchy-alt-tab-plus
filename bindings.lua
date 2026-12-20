@@ -57,17 +57,19 @@ local function dispatch_later(expression)
   hl.exec_cmd("hyprctl dispatch " .. shell_quote(expression))
 end
 
-local function json_string(value)
-  local escaped = tostring(value or "")
-    :gsub("\\", "\\\\")
-    :gsub('"', '\\"')
-    :gsub("[%c]", function(c) return string.format("\\u%04x", c:byte()) end)
-  return '"' .. escaped .. '"'
+-- Cut at a UTF-8 boundary without scanning a potentially huge title.
+local function bounded(text, limit)
+  text = text or ""
+  if #text <= limit then return text end
+  while limit > 0 and text:byte(limit + 1) >= 128 and text:byte(limit + 1) < 192 do
+    limit = limit - 1
+  end
+  return text:sub(1, limit)
 end
 
 -- "com.mitchellh.ghostty" -> "ghostty", "brave-browser" stays as is.
 local function app_name(class)
-  local name = tostring(class or "")
+  local name = bounded(class, 256)
   return (name:match("([^.]+)$") or name):lower()
 end
 
@@ -149,7 +151,9 @@ local function snapshot(mode)
   local raw = {}
   for _, window in ipairs(hl.get_windows()) do
     local workspace = window.workspace
-    if window.mapped and workspace and not workspace.special then
+    if window.mapped and workspace and not workspace.special
+        and type(window.address) == "string" and #window.address <= 18
+        and window.address:match("^0x%x+$") then
       raw[#raw + 1] = window
     end
   end
@@ -163,10 +167,8 @@ local function snapshot(mode)
     if mode ~= "app" or app == active_app then
       windows[#windows + 1] = {
         address = window.address,
-        title = window.title or "",
-        class = window.class or "",
+        title = bounded(window.title, 1024),
         app = app,
-        workspace = window.workspace.name or "",
         current = window.address == active_address,
       }
     end
@@ -183,25 +185,21 @@ local function columns()
   return 3
 end
 
-local function payload()
-  local rows = {}
-  for _, w in ipairs(switcher.shown) do
-    rows[#rows + 1] = string.format(
-      '{"address":%s,"title":%s,"appClass":%s,"workspace":%s,"current":%s}',
-      json_string(w.address),
-      json_string(w.title), json_string(w.class), json_string(w.workspace),
-      w.current and "true" or "false"
-    )
-  end
-  return string.format(
-    '{"windows":[%s],"index":%d,"filter":%s,"mode":%s,"total":%d,"columns":%d}',
-    table.concat(rows, ","), switcher.index - 1, json_string(switcher.filter),
-    json_string(switcher.mode), #switcher.windows, columns()
-  )
-end
-
+-- Keep whole grid rows together. Pages contain addresses only.
+local PAGE = 252
 local function redraw()
-  send("show", payload())
+  local offset = (switcher.index - 1) // PAGE * PAGE
+  local rows = {}
+  for i = offset + 1, math.min(offset + PAGE, #switcher.shown) do
+    rows[#rows + 1] = '"' .. switcher.shown[i].address .. '"'
+  end
+  -- Filter input is limited to ASCII letters, spaces, periods and hyphens.
+  local payload = string.format(
+    '{"windows":[%s],"index":%d,"filter":"%s","total":%d,"matches":%d,"offset":%d,"columns":%d}',
+    table.concat(rows, ","), switcher.index - 1 - offset, switcher.filter,
+    #switcher.windows, #switcher.shown, offset, columns()
+  )
+  send("show", payload)
 end
 
 -- Lifecycle ------------------------------------------------------------------

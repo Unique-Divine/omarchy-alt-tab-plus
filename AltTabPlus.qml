@@ -39,6 +39,22 @@ Item {
   property int selectedIndex: 0
   property string filterText: ""
   property int total: 0
+  property int matches: 0
+  property int offset: 0
+
+  function lookup(address) {
+    if (!root.opened || !address) return null
+    return Hyprland.toplevels.values.find(w =>
+      String(w.address).replace(/^0x/, "") === address.slice(2)) || null
+  }
+
+  function bounded(text, limit) {
+    return String(text || "").slice(0, limit).replace(/[\uD800-\uDBFF]$/, "")
+  }
+
+  function appClassOf(w) {
+    return w ? bounded(w.lastIpcObject?.class || w.wayland?.appId, 256) : ""
+  }
 
   readonly property int showDelay: 90
 
@@ -109,11 +125,11 @@ Item {
     if (index === root.selectedIndex) return
     root.selectedIndex = index
     watchdog.restart()
-    root.callLua("__alt_tab_plus_point(" + index + ")")
+    root.callLua("__alt_tab_plus_point(" + (root.offset + index) + ")")
   }
 
   function pickAt(index) {
-    root.callLua("__alt_tab_plus_pick(" + index + ")")
+    root.callLua("__alt_tab_plus_pick(" + (root.offset + index) + ")")
   }
 
   function cancel() {
@@ -147,23 +163,30 @@ Item {
 
     let payload
     try {
+      if (payloadJson.length > 16384 || /[^ -~]/.test(payloadJson))
+        throw new Error("Invalid message size or encoding")
       payload = JSON.parse(payloadJson)
-      if (!Array.isArray(payload.windows) || ![1, 2, 3].includes(payload.columns)
+      if (!Array.isArray(payload.windows) || payload.windows.length > 256
+          || !payload.windows.every(a => typeof a === "string" && /^0x[0-9a-fA-F]{1,16}$/.test(a))
+          || ![1, 2, 3].includes(payload.columns)
           || !Number.isInteger(payload.index) || payload.index < 0
           || payload.index >= Math.max(1, payload.windows.length)
-          || !payload.windows.every(w => w && typeof w.address === "string"
-            && typeof w.title === "string" && typeof w.appClass === "string"
-            && typeof w.workspace === "string")
-          || typeof payload.filter !== "string" || !Number.isInteger(payload.total))
+          || typeof payload.filter !== "string" || !/^[a-z .-]{0,128}$/.test(payload.filter)
+          || ![payload.offset, payload.matches, payload.total].every(n =>
+            Number.isInteger(n) && n >= 0 && n <= 2147483647)
+          || payload.matches > payload.total || payload.offset > payload.matches
+          || payload.windows.length !== Math.min(252, payload.matches - payload.offset))
         throw new Error("Invalid switcher state")
     } catch (error) {
-      console.warn("Alt Tab Plus UD: unreadable payload:", error)
+      console.warn("Alt Tab Plus UD: invalid switcher message")
       root.hide()
       return
     }
 
-    if (!root.active || root.filterText !== payload.filter) root.firstRow = 0
-    root.columns = payload.columns || 1
+    if (!root.active || root.filterText !== payload.filter || root.offset !== payload.offset) root.firstRow = 0
+    root.offset = payload.offset
+    root.matches = payload.matches
+    root.columns = payload.columns
     root.windows = payload.windows || []
     root.selectedIndex = payload.index || 0
     const selectedRow = Math.floor(root.selectedIndex / root.columns)
@@ -446,7 +469,7 @@ Item {
               RowText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.filterText.length > 0
-                      ? strings.t("filtered").arg(Commons.I18n.formatNumber(root.windows.length)).arg(Commons.I18n.formatNumber(root.total))
+                      ? strings.t("filtered").arg(Commons.I18n.formatNumber(root.matches)).arg(Commons.I18n.formatNumber(root.total))
                       : strings.tn("windows", root.total).arg(Commons.I18n.formatNumber(root.total))
                 color: root.faint
                 font.pixelSize: Math.round(root.rowFont * 0.93)
@@ -504,7 +527,9 @@ Item {
             delegate: Item {
               id: row
               required property int index
-              required property var modelData
+              required property string modelData
+              readonly property var client: root.lookup(modelData)
+              readonly property string appClass: root.appClassOf(client)
               readonly property bool selected: index === root.selectedIndex
 
               width: list.width
@@ -523,9 +548,9 @@ Item {
                   spacing: Style.space(10)
 
                   Badge {
-                    slotIndex: row.index
+                    slotIndex: root.offset + row.index
                     selected: row.selected
-                    opacity: row.index < 10 ? 1 : 0
+                    opacity: root.offset + row.index < 10 ? 1 : 0
                   }
 
                   // App column: icon and name, on every row.
@@ -543,7 +568,7 @@ Item {
                       fillMode: Image.PreserveAspectFit
                       sourceSize.width: width * Screen.devicePixelRatio
                       sourceSize.height: height * Screen.devicePixelRatio
-                      source: root.appIcon(row.modelData.appClass)
+                      source: root.appIcon(row.appClass)
                       asynchronous: true
                       smooth: true
                       mipmap: true
@@ -551,7 +576,7 @@ Item {
 
                     RowText {
                       Layout.fillWidth: true
-                      text: root.friendlyAppName(row.modelData.appClass)
+                      text: root.friendlyAppName(row.appClass)
                       color: row.selected ? root.foreground : root.muted
                       font.weight: Font.Medium
                     }
@@ -559,15 +584,15 @@ Item {
 
                   RowText {
                     Layout.fillWidth: true
-                    text: row.modelData.title || root.friendlyAppName(row.modelData.appClass)
-                    color: row.modelData.current && !row.selected ? root.muted : root.foreground
+                    text: root.bounded(row.client?.title, 1024) || root.friendlyAppName(row.appClass)
+                    color: row.client?.activated && !row.selected ? root.muted : root.foreground
                     font.weight: row.selected ? Font.Medium : Font.Normal
                   }
 
                   RowText {
                     Layout.preferredWidth: root.wsColumn
                     horizontalAlignment: Text.AlignRight
-                    text: row.modelData.workspace
+                    text: root.bounded(row.client?.workspace?.name, 64)
                     color: row.selected ? root.accent : root.faint
                     font.weight: row.selected ? Font.DemiBold : Font.Normal
                   }
@@ -607,12 +632,7 @@ Item {
                 readonly property int slotIndex: root.firstPreview + index
                 readonly property var entry: root.windows[slotIndex]
                 readonly property bool selected: slotIndex === root.selectedIndex
-                readonly property var toplevel: {
-                  if (!root.opened || !entry) return null
-                  const address = String(entry.address).replace(/^0x/, "")
-                  return Hyprland.toplevels.values.find(w =>
-                    String(w.address).replace(/^0x/, "") === address) || null
-                }
+                readonly property var toplevel: root.lookup(entry)
                 visible: !!entry
                 width: grid.tileWidth
                 height: grid.tileHeight
@@ -645,7 +665,7 @@ Item {
                     visible: !shot.hasContent
                     width: Math.min(Style.space(52), parent.height * 0.4)
                     height: width
-                    source: tile.entry ? root.appIcon(tile.entry.appClass) : ""
+                    source: tile.entry ? root.appIcon(root.appClassOf(tile.toplevel)) : ""
                   }
                 }
 
@@ -655,7 +675,7 @@ Item {
                   anchors.margins: Style.space(10)
                   slotIndex: tile.slotIndex
                   selected: tile.selected
-                  visible: slotIndex < 10
+                  visible: root.offset + slotIndex < 10
                 }
                 MouseArea {
                   anchors.fill: parent
