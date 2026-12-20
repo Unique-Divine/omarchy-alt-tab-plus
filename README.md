@@ -3,7 +3,9 @@
 Alt+Tab window switcher for Omarchy with live previews across workspaces.
 Type to filter by app or title, press a number, then release Alt to switch.
 
-![Alt Tab Plus UD showing a numbered list and four matching live window previews](preview.png)
+![Alt Tab Plus UD filters six windows to three Chrome windows and selects the dashboard with 2](preview.gif)
+
+[View the six-window screenshot](preview.png)
 
 Tap Alt+Tab to flip back immediately. Hold Alt after pressing Tab to see
 the list and up to nine previews. For example, type `chr` and press `2`
