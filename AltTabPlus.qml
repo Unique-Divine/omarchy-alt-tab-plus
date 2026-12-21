@@ -59,9 +59,9 @@ Item {
   readonly property int showDelay: 90
 
   // ---- colour, from the theme ----
-  readonly property color background: Color.menu.background
-  readonly property color foreground: Color.menu.text
-  readonly property color accent: Color.accent
+  readonly property color background: Commons.Color.menu.background
+  readonly property color foreground: Commons.Color.menu.text
+  readonly property color accent: Commons.Color.accent
   readonly property bool lightTheme: background.hslLightness > 0.5
   readonly property color hairline: Util.alpha(foreground, lightTheme ? 0.07 : 0.10)
   readonly property color frame: Util.alpha(foreground, lightTheme ? 0.10 : 0.14)
